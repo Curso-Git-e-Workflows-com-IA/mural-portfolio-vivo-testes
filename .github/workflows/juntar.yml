@@ -1,0 +1,37 @@
+# Junta o pull request de um aluno depois que o Validar passa. Roda no workflow_run, com o código da main: valida de
+# novo (o resultado do Validar não basta, porque o pull request pode mexer nele) e junta com squash só se a cabeça
+# do pull request ainda for o commit validado (--match-head-commit).
+name: Juntar
+
+on:
+  workflow_run:
+    workflows: [Validar]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: juntar
+  cancel-in-progress: false
+
+jobs:
+  juntar:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Achar o pull request, validar de novo e juntar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          numero=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --paginate \
+            --jq ".[] | select(.head.sha == \"$SHA\") | .number" | head -1)
+          if [ -z "$numero" ]; then echo "nenhum pull request aberto com a cabeça $SHA"; exit 0; fi
+          python3 .github/scripts/validar_aluno.py "$GITHUB_REPOSITORY" "$numero" "$SHA"
+          gh pr merge "$numero" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"
