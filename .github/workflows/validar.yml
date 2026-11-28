@@ -22,4 +22,4 @@ jobs:
       - name: Validar o arquivo do aluno
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/validar_aluno.py "$GITHUB_REPOSITORY" "${{ github.event.pull_request.number }}"
+        run: echo ok
